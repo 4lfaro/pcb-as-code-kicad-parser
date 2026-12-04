@@ -1,27 +1,72 @@
-# PCB-as-Code Parser & Autorouter Engine (KiCad 10 + SKiDL + `pcbnew`)
+# PCB-as-Code: Motor Prompt-to-PCB para IA Agéntica (KiCad 10 + SKiDL + `pcbnew`)
 
-Motor y parser en Python para automatizar el flujo completo de diseño electrónico **PCB-as-Code**: desde la definición programática del circuito en `SKiDL` y el parseo de netlists S-Expression (`.net`), hasta la generación de esquemáticos nativos ordenados (`.kicad_sch`), emplazamiento automático o paramétrico, enrutamiento multicapa `A*` con evasión de obstáculos DRC, relleno de planos de cobre, validación `DRC` oficial con `kicad-cli` y exportación de paquetes listos para manufactura (`Gerbers`, `Excellon Drill`, `Pick & Place`, `STEP 3D`, `SVG` y renders `PNG`).
+Motor y parser en Python diseñado para trabajar junto con **IA agéntica basada en entorno de trabajo** (como **Google Antigravity**, Claude Code, Cursor, Windsurf, Cline u otros agentes con acceso a terminal, archivos y visión) y llevar un diseño electrónico **desde un prompt en lenguaje natural hasta una PCB validada y lista para manufactura**.
 
-Este repositorio contiene **únicamente el motor/parser y una plantilla mínima reproducible** para que cualquier desarrollador o agente de IA pueda diseñar y fabricar sus propias PCBs mediante código.
+En lugar de que el modelo genere archivos `.kicad_pcb` a ciegas (propensos a errores de sintaxis, colisiones o pistas sin conectar), este repositorio actúa como el **puente determinista y verificable** entre el agente de IA y **KiCad 10**: el agente escribe código Python/SKiDL de alto nivel, ejecuta el pipeline, interpreta reportes reales de `ERC` y `DRC` (`kicad-cli`), inspecciona los renders 3D/2D generados e itera de forma autónoma hasta alcanzar **0 errores eléctricos y físicos**.
+
+> Este repositorio contiene **únicamente el motor/parser y una plantilla mínima reproducible** (`examples/minimal_ldo_example.py`), sin incluir archivos fuente ni Gerbers de placas privadas.
 
 ---
 
-## 1. Arquitectura y Estructura del Proyecto
+## 1. Galería: Lo que se puede lograr de Prompt a PCB
 
-### Flujo del Pipeline
+Las siguientes capturas muestran resultados reales generados mediante el flujo **IA Agéntica + este motor** (ruteados, validados con `0` violaciones DRC y renderizados directamente desde KiCad 10):
+
+| Placa LDO 3.3V SMD (2 capas) | Placa 100% THT para CNC (1 sola cara, 0 vías) | Etapa Driver Trifásica 24V (2 capas SMD + THT) |
+| :---: | :---: | :---: |
+| ![Ejemplo LDO 3.3V 2 capas](docs/images/example_ldo_3v3_2layer.png) | ![Ejemplo THT 1 cara CNC](docs/images/example_cnc_1layer_tht.png) | ![Ejemplo Driver 2 capas SMD y THT](docs/images/example_bldc_driver_2layer.png) |
+| *Regulador lineal `AMS1117-3.3` con desacoplo dual, LED indicador y vías de cosido GND (incluido como plantilla base en `examples/minimal_ldo_example.py`).* | *Diseño optimizado para fresado CNC de 1 cara (`single_layer_cnc=True`), pistas anchas, margen perimetral de sujeción y 0 vías.* | *Diseño mixto de potencia con drivers de medio puente, LEDs de estado, headers de control y planos de tierra multicapa.* |
+
+---
+
+## 2. Cómo Funciona el Flujo Agéntico (De Prompt a PCB Lista)
+
+La clave fundamental del proyecto es combinar un **agente de IA con acceso al workspace local** (por ejemplo **Antigravity**) con un **entorno EDA 100% ejecutable por terminal**. Esto habilita un ciclo cerrado de ingeniería:
 
 ```mermaid
-flowchart LR
-    A["Script de Circuito<br/>(SKiDL / Python)"] -->|ERC + Netlist| B["parse_kicad_netlist()<br/>(simp_sexp)"]
-    B --> C["pcbnew.BOARD<br/>Contorno + Footprints + Redes"]
-    C --> D["MultiLayerAStarRouter<br/>A* Octilinear + Neck-Down + Keepouts"]
-    D --> E["ZONE_FILLER<br/>Planos GND + Antipads + Thermal Relief"]
-    E --> F["kicad-cli pcb drc<br/>Validación DRC Oficial"]
-    F --> G["Exportación CAM / 3D<br/>Gerbers, Drill, POS, STEP, Renders"]
-    A --> H["pcb_diagrams.py<br/>.kicad_sch + PDF/SVG + Diagrama PNG + Pinout .md"]
+flowchart TD
+    P["1. Prompt del Usuario<br/>(Requisitos eléctricos, mecánicos, fábrica o CNC)"] --> A["2. Agente de IA en Workspace<br/>(Antigravity u otra IA agéntica)"]
+    A -->|"Consulta símbolos y footprints<br/>reales en KiCad 10"| B["3. Script PCB-as-Code<br/>(SKiDL + placement_plan + routing_rules)"]
+    B -->|"ERC() + Netlist .net"| C["4. Parser & Motor A*<br/>(pcb_autoroute.py + pcb_diagrams.py)"]
+    C --> D["5. Validación Determinista<br/>kicad-cli pcb drc --severity-all"]
+    D -->|"¿Violaciones DRC o<br/>pistas sin conectar?"| E{"¿0 errores?"}
+    E -->|"No: el agente lee drc_report.json<br/>y corrige placement/pistas"| B
+    E -->|"Sí: 0 errores"| F["6. Inspección Visual Multimodal<br/>(Renders 3D Top/Bottom, SVG, Esquemático)"]
+    F -->|"¿Mejoras de serigrafía<br/>o ergonomía?"| B
+    F -->|"Aprobado"| G["7. Paquete Final Listo para Fabricar<br/>Gerbers, Drill, POS, STEP 3D, .kicad_pcb/.kicad_sch"]
 ```
 
-### Estructura de Carpetas
+### Etapas esenciales del ciclo
+
+1. **Prompt con especificaciones claras**: El usuario describe qué debe hacer el circuito, voltajes/corrientes, componentes disponibles (SMD o THT), dimensiones de la placa y método de fabricación (fábrica estándar de 2 capas o fresado CNC de 1 cara).
+2. **Verificación real de librerías**: Al operar dentro del workspace, el agente inspecciona directamente `/usr/share/kicad/symbols` y `/usr/share/kicad/footprints` para usar nombres exactos de símbolos, pines y huellas (o crea huellas `.pretty` y modelos VRML locales si el componente es especial).
+3. **Generación de circuito y `ERC()`**: El agente escribe el circuito en `SKiDL`. Si falta una conexión de potencia o hay un pin incompatible, `ERC()` lo reporta inmediatamente antes de construir la PCB.
+4. **Parseo, placement y autorouting `A*`**: [`pcb_autoroute.py`](pcb_autoroute.py) lee la netlist S-Expression (`.net`), instancia la placa en `pcbnew`, coloca los componentes, enruta con `MultiLayerAStarRouter` (o combina pistas manuales críticas + autorouting) y rellena planos de cobre `GND` con alivio térmico.
+5. **Bucle de autocorrección con `DRC`**: El script invoca `kicad-cli pcb drc --severity-all` y guarda `drc_report.json`. El agente lee las coordenadas exactas de cualquier error (despeje, *courtyard*, serigrafía sobre máscara, cortos o pistas sin conectar) y ajusta el script automáticamente hasta llegar a **0 violaciones**.
+6. **Inspección visual multimodal**: Gracias a que el pipeline genera renders 3D (`_3d_top.png`, `_3d_bottom.png`), `SVG` 2D y esquemático en `PDF/SVG`, el agente puede "ver" la placa terminada para validar legibilidad de etiquetas, polaridades y holgura mecánica antes de entregarla.
+
+### Ejemplo de Prompt para pedirle una PCB a tu IA Agéntica
+
+Una vez clonado y configurado el entorno, abre esta carpeta en **Antigravity** (o tu agente de código favorito) y utiliza una estructura de prompt como esta:
+
+```text
+Usa el motor PCB-as-Code de este repositorio (`pcb_autoroute.py` y `pcb_diagrams.py`)
+para diseñar una PCB nueva llamada `mi_sensor_i2c`:
+
+- Circuito: regulador LDO 3.3V (AMS1117-3.3), conector de entrada 5V/GND,
+  header I2C de 4 pines (VCC, GND, SDA, SCL) con resistencias pull-up de 4.7k
+  y LED indicador de encendido.
+- Manufactura: 2 capas estándar (JLCPCB / PCBWay), componentes SMD 0805 y
+  headers THT paso 2.54 mm, 4 agujeros de montaje M2 en las esquinas.
+- Dimensiones: 40 x 25 mm.
+- Requisitos: ejecuta el script completo, valida que `ERC()` y `kicad-cli pcb drc --severity-all`
+  terminen con 0 violaciones y 0 elementos sin conectar, e inspecciona los renders 3D
+  antes de finalizar.
+```
+
+---
+
+## 3. Arquitectura y Estructura del Proyecto
 
 ```text
 .
@@ -31,11 +76,13 @@ flowchart LR
 ├── requirements.txt              # Dependencias Python del motor
 ├── .env.example                  # Plantilla de variables de entorno para librerías oficiales de KiCad 10
 ├── .gitignore                    # Exclusión de entornos virtuales, secretos, temporales y salidas generadas
+├── docs/
+│   └── images/                   # Capturas 3D de demostración de capacidades del motor
 └── examples/
     └── minimal_ldo_example.py    # Plantilla mínima reproducible (LDO 3.3V genérico) para validar el entorno y replicar diseños
 ```
 
-> Al ejecutar cualquier script basado en el motor, todos los artefactos generados se organizan automáticamente en `output/<nombre_proyecto>/` (ignorado por Git) manteniendo limpia la raíz del repositorio:
+> Al ejecutar cualquier script basado en el motor, todos los artefactos generados se almacenan automáticamente dentro de `output/<nombre_proyecto>/` (ignorado por Git) manteniendo limpia la raíz del repositorio:
 > - `output/<proyecto>/<proyecto>.kicad_pro`, `.kicad_sch`, `.kicad_pcb`, `.net`, `_connections.md`
 > - `output/<proyecto>/manufacturing/` (`gerbers/`, `pos_all.csv`, `<proyecto>.dsn`)
 > - `output/<proyecto>/previews/` (`_schematic.pdf/svg`, `_connections.png`, `_3d_top.png`, `_3d_bottom.png`, `.svg`, `.step`)
@@ -43,21 +90,22 @@ flowchart LR
 
 ---
 
-## 2. Requisitos y Stack Tecnológico
+## 4. Requisitos y Stack Tecnológico
 
 | Componente | Versión / Requisito | Rol en el sistema |
 | :--- | :--- | :--- |
+| **IA Agéntica con Workspace** | **Google Antigravity** (u otra IA agéntica con terminal/archivos/visión) | Traduce el prompt a código, consulta librerías, ejecuta scripts, lee `drc_report.json` e inspecciona renders |
 | **KiCad** | `10.x` (probado en `10.0.8`) | Librerías oficiales de símbolos/footprints, API nativa `pcbnew` y CLI `kicad-cli` |
 | **Python** | `3.11+` (probado en `3.14.10`) | Lenguaje base del parser y motor de ruteo |
 | **SKiDL** | `>= 3.0.0` | Definición de circuitos en código, verificación `ERC()` y generación de `.net` |
 | **simp_sexp** | `>= 0.3.2` | Parseo de archivos S-Expression de KiCad (`.net`) |
 | **schematizer** | `>= 0.2.0` | Construcción de IR de esquemáticos para `.kicad_sch` |
-| **Matplotlib / NumPy / Pillow** | Ver `requirements.txt` | Renderizado de diagramas de buses y vistas previas 2D |
+| **Matplotlib / NumPy / Pillow** | Ver [`requirements.txt`](requirements.txt) | Renderizado de diagramas de buses y vistas previas 2D |
 | **Freerouting** *(opcional)* | Externo (`.jar`) | Compatible vía exportación nativa Specctra `.dsn` / importación `.ses` |
 
 ---
 
-## 3. Instalación y Configuración (Guía para Replicar)
+## 5. Instalación y Configuración (Guía para Replicar)
 
 ### Paso 1. Instalar KiCad 10 oficial
 
@@ -98,9 +146,13 @@ cp .env.example .env
 
 Si tus símbolos o footprints están en otra ruta (por ejemplo en macOS o Windows), actualiza también las rutas dentro de [`.skidlcfg`](.skidlcfg).
 
+### Paso 4. Abrir el workspace en tu IA Agéntica
+
+Abre la carpeta del proyecto en **Antigravity** (o tu agente de código preferido), verifica que pueda ejecutar `.venv/bin/python3` y corre la plantilla mínima del siguiente paso para confirmar que el pipeline completo funciona de extremo a extremo.
+
 ---
 
-## 4. Uso, API Principal y Cómo Basarte en Este Motor
+## 6. Uso, API Principal y Plantilla Base
 
 ### Ejecutar la plantilla mínima de verificación
 
@@ -114,13 +166,7 @@ El repositorio incluye [`examples/minimal_ldo_example.py`](examples/minimal_ldo_
 
 Al finalizar verás el resumen de validación `ERC()` y `DRC` (`0` violaciones, `0` elementos sin conectar) y todos los archivos listos dentro de `output/minimal_ldo_example/`.
 
-### Cómo crear tu propia PCB a partir del parser
-
-Para diseñar cualquier placa nueva, crea un script Python siguiendo este patrón de 3 pasos:
-
-1. **Definir el circuito en SKiDL** (`Part`, `Net`, conexiones con `+=`), ejecutar `ERC()` y exportar la netlist con `generate_netlist()`.
-2. **Definir tus reglas físicas** (`board_size`, `placement_plan`, `routing_rules`, `silk_labels`, márgenes o zonas prohibidas).
-3. **Invocar [`generate_and_route_pcb()`](pcb_autoroute.py)** para construir la placa, rutear, rellenar planos, validar DRC y exportar manufactura.
+### Patrón programático (base para tus propios scripts o para tu agente)
 
 ```python
 from pcb_autoroute import generate_and_route_pcb
@@ -164,18 +210,21 @@ results = generate_and_route_pcb(
 
 ---
 
-## 5. Estado del Proyecto e Historial de Cambios
+## 7. Estado del Proyecto e Historial de Cambios
 
+- **v1.1.0**
+  - Documentación completa del flujo **IA Agéntica Prompt-to-PCB** (Antigravity y agentes con acceso a workspace), ciclo cerrado de autocorrección `ERC/DRC` + inspección multimodal y plantilla de prompt reutilizable.
+  - Incorporación de galería visual de capacidades (`docs/images/`) mostrando ejemplos de 2 capas SMD, 1 capa THT para CNC y potencia mixta SMD+THT.
 - **v1.0.0**
   - Implementación del parser de netlist KiCad (`.net`) y motor de autorouting `A*` multicapa en [`pcb_autoroute.py`](pcb_autoroute.py).
   - Implementación del generador de esquemáticos nativos KiCad 10, diagramas de buses y tablas de pinout en [`pcb_diagrams.py`](pcb_diagrams.py).
   - Soporte avanzado para manufactura CNC (`single_layer_cnc`, `allowed_drill_sizes_mm`, `solid_zone_pads`, `manual_tracks`, *neck-down*, keepouts de cobre en `F.Cu` y validación geométrica automática).
-  - Incorporación de plantilla mínima reproducible en [`examples/minimal_ldo_example.py`](examples/minimal_ldo_example.py), `requirements.txt` y `.env.example`.
+  - Incorporación de plantilla mínima reproducible en [`examples/minimal_ldo_example.py`](examples/minimal_ldo_example.py), [`requirements.txt`](requirements.txt) y [`.env.example`](.env.example).
 
 ---
 
-## 6. Aviso Legal y Marcas Registradas
+## 8. Aviso Legal y Marcas Registradas
 
-Todas las marcas comerciales, nombres de productos, formatos y herramientas mencionados en este documento (incluyendo **KiCad**, **SKiDL**, **Python**, **Specctra** y **Freerouting**) pertenecen a sus respectivos titulares y se citan únicamente con fines descriptivos y de interoperabilidad técnica.
+Todas las marcas comerciales, nombres de productos, formatos y herramientas mencionados en este documento (incluyendo **KiCad**, **SKiDL**, **Python**, **Google Antigravity**, **Specctra** y **Freerouting**) pertenecen a sus respectivos titulares y se citan únicamente con fines descriptivos y de interoperabilidad técnica.
 
-Este repositorio contiene exclusivamente **código fuente y documentación de desarrollo propio** bajo principios de documentación de sala limpia (*clean-room*). No se redistribuyen librerías propietarias, modelos 3D con derechos reservados, binarios de terceros ni archivos de diseño privados; las librerías estándar de símbolos y huellas deben obtenerse directamente desde la instalación oficial de KiCad.
+Este repositorio contiene exclusivamente **código fuente, imágenes de demostración y documentación de desarrollo propio** bajo principios de documentación de sala limpia (*clean-room*). No se redistribuyen librerías propietarias, modelos 3D con derechos reservados, binarios de terceros ni archivos de diseño privados; las librerías estándar de símbolos y huellas deben obtenerse directamente desde la instalación oficial de KiCad.
