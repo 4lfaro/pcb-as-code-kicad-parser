@@ -1,9 +1,9 @@
 # Dependencias Python del motor PCB-as-Code (KiCad 10 + SKiDL + pcbnew)
 # Nota: el módulo nativo `pcbnew` proviene de la instalación oficial de KiCad 10
 # y debe quedar accesible en el entorno virtual (ver sección de Instalación en README.md).
-skidl>=3.0.0
-simp_sexp>=0.3.2
-schematizer>=0.2.0
-matplotlib>=3.9.0
-numpy>=2.0.0
-pillow>=11.0.0
+skidl>=3.0.0,<4.0.0
+simp_sexp>=0.3.2,<1.0.0
+schematizer>=0.2.0,<1.0.0
+matplotlib>=3.8.0,<4.0.0
+numpy>=1.26.0,<3.0.0
+pillow>=10.0.0,<14.0.0

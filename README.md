@@ -1,5 +1,10 @@
 # PCB-as-Code: Motor Prompt-to-PCB para IA Agéntica (KiCad 10 + SKiDL + `pcbnew`)
 
+[![CI](https://github.com/4lfaro/pcb-as-code-kicad-parser/actions/workflows/ci.yml/badge.svg)](https://github.com/4lfaro/pcb-as-code-kicad-parser/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](requirements.txt)
+[![KiCad](https://img.shields.io/badge/KiCad-10.x-314cb0.svg)](https://www.kicad.org/)
+
 Motor y parser en Python diseñado para trabajar junto con **IA agéntica basada en entorno de trabajo** (como **Google Antigravity**, Claude Code, Cursor, Windsurf, Cline u otros agentes con acceso a terminal, archivos y visión) y llevar un diseño electrónico **desde un prompt en lenguaje natural hasta una PCB validada y lista para manufactura**.
 
 En lugar de que el modelo genere archivos `.kicad_pcb` a ciegas (propensos a errores de sintaxis, colisiones o pistas sin conectar), este repositorio actúa como el **puente determinista y verificable** entre el agente de IA y **KiCad 10**: el agente escribe código Python/SKiDL de alto nivel, ejecuta el pipeline, interpreta reportes reales de `ERC` y `DRC` (`kicad-cli`), inspecciona los renders 3D/2D generados e itera de forma autónoma hasta alcanzar **0 errores eléctricos y físicos**.
@@ -96,7 +101,7 @@ para diseñar una PCB nueva llamada `mi_sensor_i2c`:
 | :--- | :--- | :--- |
 | **IA Agéntica con Workspace** | **Google Antigravity** (u otra IA agéntica con terminal/archivos/visión) | Traduce el prompt a código, consulta librerías, ejecuta scripts, lee `drc_report.json` e inspecciona renders |
 | **KiCad** | `10.x` (probado en `10.0.8`) | Librerías oficiales de símbolos/footprints, API nativa `pcbnew` y CLI `kicad-cli` |
-| **Python** | `3.11+` (probado en `3.14.10`) | Lenguaje base del parser y motor de ruteo |
+| **Python** | `3.11 – 3.13` (validado en CI; compatible en Linux con `3.14`) | Lenguaje base del parser y motor de ruteo |
 | **SKiDL** | `>= 3.0.0` | Definición de circuitos en código, verificación `ERC()` y generación de `.net` |
 | **simp_sexp** | `>= 0.3.2` | Parseo de archivos S-Expression de KiCad (`.net`) |
 | **schematizer** | `>= 0.2.0` | Construcción de IR de esquemáticos para `.kicad_sch` |
@@ -210,20 +215,33 @@ results = generate_and_route_pcb(
 
 ---
 
-## 7. Estado del Proyecto e Historial de Cambios
+## 7. Pruebas Automatizadas, Estado y Limitaciones
 
-- **v1.1.0**
-  - Documentación completa del flujo **IA Agéntica Prompt-to-PCB** (Antigravity y agentes con acceso a workspace), ciclo cerrado de autocorrección `ERC/DRC` + inspección multimodal y plantilla de prompt reutilizable.
-  - Incorporación de galería visual de capacidades (`docs/images/`) mostrando ejemplos de 2 capas SMD, 1 capa THT para CNC y potencia mixta SMD+THT.
-- **v1.0.0**
-  - Implementación del parser de netlist KiCad (`.net`) y motor de autorouting `A*` multicapa en [`pcb_autoroute.py`](pcb_autoroute.py).
-  - Implementación del generador de esquemáticos nativos KiCad 10, diagramas de buses y tablas de pinout en [`pcb_diagrams.py`](pcb_diagrams.py).
-  - Soporte avanzado para manufactura CNC (`single_layer_cnc`, `allowed_drill_sizes_mm`, `solid_zone_pads`, `manual_tracks`, *neck-down*, keepouts de cobre en `F.Cu` y validación geométrica automática).
-  - Incorporación de plantilla mínima reproducible en [`examples/minimal_ldo_example.py`](examples/minimal_ldo_example.py), [`requirements.txt`](requirements.txt) y [`.env.example`](.env.example).
+### Ejecutar pruebas unitarias (sin instalar KiCad)
+
+El repositorio incluye pruebas unitarias ligeras en [`unit_tests/`](unit_tests/test_parser_and_geometry.py) que validan el parser de netlist S-Expression, utilidades geométricas del autorouter, generadores VRML y compilación de sintaxis sin requerir una instalación local de KiCad (también ejecutadas automáticamente en [GitHub Actions](.github/workflows/ci.yml)):
+
+```bash
+python3 -m unittest discover -s unit_tests -v
+```
+
+### Estado actual y limitaciones conocidas
+
+- **Estable**: Parseo de netlists KiCad (`.net`), autorouting `A*` de 1 y 2 capas con *neck-down*, planos `GND` con alivio térmico, keepouts en `F.Cu`, generación de esquemáticos `.kicad_sch`, validación `DRC` y exportación de Gerbers/Drill/POS/STEP/renders.
+- **Limitaciones / Experimental**:
+  - La generación física de `.kicad_pcb` y exportación CAM requiere **KiCad 10** instalado localmente con el módulo nativo `pcbnew` accesible para Python.
+  - Diseños de muy alta densidad (>2 capas o BGA de paso fino) se benefician de exportar el `.dsn` generado y rutear con **Freerouting** externo.
+  - El historial detallado de versiones se mantiene en [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
-## 8. Aviso Legal y Marcas Registradas
+## 8. Cómo Colaborar
+
+Las contribuciones son bienvenidas. Consulta [`CONTRIBUTING.md`](CONTRIBUTING.md) para el flujo de desarrollo, ejecución de pruebas y convenciones de commits, así como nuestro [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md). Este proyecto se distribuye bajo licencia [`MIT`](LICENSE).
+
+---
+
+## 9. Aviso Legal y Marcas Registradas
 
 Todas las marcas comerciales, nombres de productos, formatos y herramientas mencionados en este documento (incluyendo **KiCad**, **SKiDL**, **Python**, **Google Antigravity**, **Specctra** y **Freerouting**) pertenecen a sus respectivos titulares y se citan únicamente con fines descriptivos y de interoperabilidad técnica.
 
