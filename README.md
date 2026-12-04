@@ -15,7 +15,7 @@ Las siguientes capturas muestran resultados reales generados mediante el flujo *
 | Placa LDO 3.3V SMD (2 capas) | Placa 100% THT para CNC (1 sola cara, 0 vías) | Etapa Driver Trifásica 24V (2 capas SMD + THT) |
 | :---: | :---: | :---: |
 | ![Ejemplo LDO 3.3V 2 capas](docs/images/example_ldo_3v3_2layer.png) | ![Ejemplo THT 1 cara CNC](docs/images/example_cnc_1layer_tht.png) | ![Ejemplo Driver 2 capas SMD y THT](docs/images/example_bldc_driver_2layer.png) |
-| *Regulador lineal `AMS1117-3.3` con desacoplo dual, LED indicador y vías de cosido GND (incluido como plantilla base en `examples/minimal_ldo_example.py`).* | *Diseño optimizado para fresado CNC de 1 cara (`single_layer_cnc=True`), pistas anchas, margen perimetral de sujeción y 0 vías.* | *Diseño mixto de potencia con drivers de medio puente, LEDs de estado, headers de control y planos de tierra multicapa.* |
+| *Regulador lineal `AMS1117-3.3` con LED indicador (incluido como plantilla base en `examples/minimal_ldo_example.py`).* | *Diseño optimizado para fresado CNC de 1 cara (`single_layer_cnc=True`), pistas anchas, margen perimetral de sujeción y 0 vías.* | *Diseño mixto de potencia con drivers de medio puente, LEDs de estado, headers de control y planos de tierra multicapa.* |
 
 ---
 
