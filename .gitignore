@@ -1,0 +1,45 @@
+# Entornos virtuales y cachés de Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+
+# Secretos, credenciales y configuración local
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+secrets.json
+credentials.json
+
+# Artefactos generados y placas construidas (excluidos del repositorio del parser)
+output/
+tests/
+AGENTS_PCB_GUIDE.md
+
+# Temporales de SKiDL y KiCad
+*.erc
+*.log
+*.rpt
+*_sklib.py
+*.kicad_pcb-bak
+*.kicad_sch-bak
+*.kicad_prl
+*-backups/
+.history/
+fp-info-cache
+
+# Archivos del sistema operativo y editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

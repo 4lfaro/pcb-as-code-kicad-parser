@@ -1,0 +1,46 @@
+{
+    "tool": "kicad10",
+    "query_backup_lib": true,
+    "lib_search_paths": {
+        "kicad10": [
+            ".",
+            "/usr/share/kicad/symbols"
+        ],
+        "kicad9": [
+            ".",
+            "/usr/share/kicad/symbols"
+        ],
+        "kicad8": [
+            ".",
+            "/usr/share/kicad/symbols"
+        ],
+        "kicad7": [
+            ".",
+            "/usr/share/kicad/symbols"
+        ],
+        "kicad6": [
+            ".",
+            "/usr/share/kicad/symbols"
+        ],
+        "kicad5": [
+            ".",
+            "/usr/share/kicad/symbols"
+        ],
+        "spice": [
+            "."
+        ],
+        "skidl": [
+            "."
+        ]
+    },
+    "footprint_search_paths": {
+        "kicad10": "/usr/share/kicad/template",
+        "kicad9": "/usr/share/kicad/template",
+        "kicad8": "/usr/share/kicad/template",
+        "kicad7": "/usr/share/kicad/template",
+        "kicad6": "/usr/share/kicad/template",
+        "kicad5": "/usr/share/kicad/template",
+        "spice": "",
+        "skidl": ""
+    }
+}
